@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>날씨 & 대기질</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans KR',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh;padding:0}
+  .app{max-width:720px;margin:0 auto;padding:32px 20px}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}
+  .title{font-size:20px;font-weight:500;color:#79c0ff;display:flex;align-items:center;gap:8px}
+  .loc-btn{display:flex;align-items:center;gap:6px;background:#161b22;border:1px solid #30363d;color:#8b949e;border-radius:20px;padding:8px 16px;cursor:pointer;font-size:13px;font-family:'Noto Sans KR',sans-serif;transition:all .2s}
+  .loc-btn:hover{border-color:#58a6ff;color:#58a6ff}
+  .loc-dot{width:8px;height:8px;border-radius:50%;background:#3fb950;animation:pulse 2s infinite;flex-shrink:0}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .loc-display{font-size:13px;color:#8b949e;margin-bottom:20px;display:none;align-items:center;gap:6px}
+  .loc-display span{color:#e6edf3;font-weight:500}
+  .section-label{font-size:11px;color:#8b949e;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+  .current-card{background:#161b22;border:1px solid #21262d;border-radius:16px;padding:28px;margin-bottom:16px;position:relative;overflow:hidden}
+  .current-card::before{content:'';position:absolute;top:-40px;right:-40px;width:200px;height:200px;background:radial-gradient(circle,rgba(88,166,255,.07) 0%,transparent 70%);pointer-events:none}
+  .weather-main{display:flex;align-items:flex-start;justify-content:space-between}
+  .temp-block .temp{font-size:64px;font-weight:300;color:#e6edf3;line-height:1}
+  .temp-block .weather-desc{font-size:16px;color:#79c0ff;margin-top:10px;font-weight:500}
+  .temp-block .feels{font-size:13px;color:#8b949e;margin-top:4px}
+  .weather-icon-big{font-size:64px;line-height:1;opacity:.9}
+  .weather-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}
+  .meta-item{background:#0d1117;border-radius:10px;padding:14px;text-align:center}
+  .meta-item .val{font-size:20px;font-weight:500;color:#e6edf3}
+  .meta-item .key{font-size:11px;color:#8b949e;margin-top:4px}
+  .forecast-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+  .fc-card{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:16px;text-align:center}
+  .fc-card .day{font-size:12px;color:#8b949e;margin-bottom:6px}
+  .fc-card .icon{font-size:32px;margin:8px 0}
+  .fc-card .hi{font-size:18px;font-weight:500;color:#e6edf3}
+  .fc-card .lo{font-size:14px;color:#8b949e;margin-top:2px}
+  .fc-card .rain{font-size:12px;color:#58a6ff;margin-top:6px}
+  .air-card{background:#161b22;border:1px solid #21262d;border-radius:16px;padding:24px;margin-bottom:16px}
+  .air-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .air-grade{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:500}
+  .grade-good{background:rgba(63,185,80,.15);color:#3fb950;border:1px solid rgba(63,185,80,.3)}
+  .grade-normal{background:rgba(88,166,255,.15);color:#58a6ff;border:1px solid rgba(88,166,255,.3)}
+  .grade-bad{background:rgba(210,153,34,.15);color:#d2991a;border:1px solid rgba(210,153,34,.3)}
+  .grade-very-bad{background:rgba(248,81,73,.15);color:#f85149;border:1px solid rgba(248,81,73,.3)}
+  .air-items{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .air-item{background:#0d1117;border-radius:10px;padding:14px}
+  .air-item .name{font-size:11px;color:#8b949e}
+  .air-item .value{font-size:22px;font-weight:500;margin-top:4px}
+  .air-item .unit{font-size:11px;color:#8b949e;margin-left:3px}
+  .bar-wrap{margin-top:8px;height:4px;background:#21262d;border-radius:2px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:2px;transition:width .8s ease}
+  .status{text-align:center;padding:60px 20px;color:#8b949e;font-size:14px;line-height:1.8}
+  .status-icon{font-size:48px;margin-bottom:16px}
+  .spinner{width:32px;height:32px;border:2px solid #21262d;border-top-color:#58a6ff;border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 16px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .error{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);border-radius:12px;padding:18px;color:#f85149;font-size:13px;text-align:center;margin-bottom:12px;line-height:1.7}
+  .refresh-btn{background:#1c2128;border:1px solid #30363d;color:#8b949e;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:5px;font-family:'Noto Sans KR',sans-serif;transition:all .2s}
+  .refresh-btn:hover{border-color:#58a6ff;color:#58a6ff}
+  .bottom-row{display:flex;justify-content:flex-end;margin-top:12px}
+  .updated{font-size:11px;color:#484f58;text-align:center;margin-top:20px;padding-bottom:20px}
+  @media(max-width:480px){.app{padding:20px 14px}.temp-block .temp{font-size:52px}.weather-icon-big{font-size:48px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="title">🌤 날씨 &amp; 대기질</div>
+    <button class="loc-btn" onclick="getLocation()">
+      <span class="loc-dot"></span>
+      내 위치 불러오기
+    </button>
+  </div>
+  <div id="loc-display" class="loc-display"></div>
+  <div id="content">
+    <div class="status">
+      <div class="status-icon">📍</div>
+      <div><strong style="color:#e6edf3;font-size:16px">내 위치 불러오기</strong> 버튼을 눌러<br>현재 날씨와 대기질을 확인하세요</div>
+    </div>
+  </div>
+</div>
+<script>
+const API_KEY='a0529df3b6e6547c0d0ef083085013eb6f6933f863744dc523353ea93e0e8e75';
+const SKY_ICON={1:'☀️',3:'⛅',4:'☁️'};
+const PTY_ICON={0:null,1:'🌧️',2:'🌨️',3:'⛈️',4:'🌦️'};
+const WEATHER_DESC={'☀️':'맑음','⛅':'구름 조금','☁️':'흐림','🌧️':'비','🌨️':'눈','⛈️':'소나기','🌦️':'비/눈'};
+const GRADE_MAP=['','good','normal','bad','very-bad'];
+const GRADE_TEXT=['','좋음','보통','나쁨','매우나쁨'];
+function pad(n){return String(n).padStart(2,'0')}
+function getNxNy(lat,lon){
+  const RE=6371.00877,GRID=5.0,SLAT1=30.0,SLAT2=60.0,OLON=126.0,OLAT=38.0,XO=43,YO=136,DEGRAD=Math.PI/180.0;
+  const re=RE/GRID,slat1=SLAT1*DEGRAD,slat2=SLAT2*DEGRAD,olon=OLON*DEGRAD,olat=OLAT*DEGRAD;
+  let sn=Math.log(Math.cos(slat1)/Math.cos(slat2))/Math.log(Math.tan(Math.PI*0.25+slat2*0.5)/Math.tan(Math.PI*0.25+slat1*0.5));
+  let sf=Math.pow(Math.tan(Math.PI*0.25+slat1*0.5),sn)*Math.cos(slat1)/sn;
+  let ro=re*sf/Math.pow(Math.tan(Math.PI*0.25+olat*0.5),sn);
+  let ra=re*sf/Math.pow(Math.tan(Math.PI*0.25+lat*DEGRAD*0.5),sn);
+  let theta=lon*DEGRAD-olon;
+  if(theta>Math.PI)theta-=2*Math.PI;
+  if(theta<-Math.PI)theta+=2*Math.PI;
+  theta*=sn;
+  return{nx:Math.floor(ra*Math.sin(theta)+XO+0.5),ny:Math.floor(ro-ra*Math.cos(theta)+YO+0.5)};
+}
+function getBaseTime(){
+  const now=new Date(),h=now.getHours(),m=now.getMinutes(),times=[2,5,8,11,14,17,20,23];
+  let base=2,d=new Date(now);
+  for(const t of times){if(h>t||(h===t&&m>=10))base=t;}
+  if(h<2||(h===2&&m<10)){d.setDate(d.getDate()-1);base=23;}
+  return{date:`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`,time:`${pad(base)}00`};
+}
+async function fetchWeather(nx,ny){
+  const{date,time}=getBaseTime();
+  const url=`https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${API_KEY}&pageNo=1&numOfRows=1000&dataType=JSON&base_date=${date}&base_time=${time}&nx=${nx}&ny=${ny}`;
+  const res=await fetch(url);
+  const data=await res.json();
+  if(data.response.header.resultCode!=='00')throw new Error(data.response.header.resultMsg);
+  return data.response.body.items.item;
+}
+async function fetchAir(sidoName){
+  const url=`https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty?serviceKey=${API_KEY}&returnType=json&numOfRows=100&pageNo=1&sidoName=${encodeURIComponent(sidoName)}&ver=1.0`;
+  const res=await fetch(url);
+  const data=await res.json();
+  if(data.response.header.resultCode!=='00')throw new Error(data.response.header.resultMsg);
+  return data.response.body.items;
+}
+async function reverseGeocode(lat,lon){
+  try{
+    const res=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,{headers:{'Accept-Language':'ko'}});
+    const a=(await res.json()).address;
+    return{city:a.city||a.county||a.town||a.village||'',district:a.city_district||a.suburb||a.neighbourhood||'',sido:a.state||'서울특별시'};
+  }catch{return{city:'내 위치',district:'',sido:'서울특별시'};}
+}
+function getSidoName(sido){
+  const map={서울:'서울',부산:'부산',대구:'대구',인천:'인천',광주:'광주',대전:'대전',울산:'울산',세종:'세종',경기:'경기',강원:'강원',충북:'충북',충남:'충남',전북:'전북',전남:'전남',경북:'경북',경남:'경남',제주:'제주'};
+  for(const k of Object.keys(map)){if(sido.includes(k))return map[k];}
+  return '서울';
+}
+function parseForecasts(items){
+  const map={};
+  for(const it of items){const k=it.fcstDate+'_'+it.fcstTime;if(!map[k])map[k]={date:it.fcstDate,time:it.fcstTime};map[k][it.category]=it.fcstValue;}
+  return Object.values(map).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+}
+function groupByDay(parsed){const days={};for(const p of parsed){days[p.date]=days[p.date]||[];days[p.date].push(p);}return days;}
+function getIcon(sky,pty){const p=PTY_ICON[parseInt(pty)||0];return p||SKY_ICON[parseInt(sky)]||'☁️';}
+function getAirColor(g){return['','#3fb950','#58a6ff','#d2991a','#f85149'][parseInt(g)]||'#8b949e';}
+function getBarWidth(v,max){return Math.min(100,Math.round((parseFloat(v)||0)/max*100));}
+function renderCurrent(s){
+  const icon=getIcon(s.SKY,s.PTY),desc=WEATHER_DESC[icon]||'';
+  return`<div class="section-label">현재 날씨</div><div class="current-card"><div class="weather-main"><div class="temp-block"><div class="temp">${s.TMP||s.T1H||'--'}°</div><div class="weather-desc">${icon} ${desc}</div><div class="feels">강수확률 ${s.POP||'0'}%</div></div><div class="weather-icon-big">${icon}</div></div><div class="weather-meta"><div class="meta-item"><div class="val">${s.REH||'--'}%</div><div class="key">습도</div></div><div class="meta-item"><div class="val">${s.WSD||'--'}m/s</div><div class="key">바람</div></div><div class="meta-item"><div class="val">${s.POP||'0'}%</div><div class="key">강수확률</div></div></div></div>`;
+}
+function renderForecast(days){
+  const keys=Object.keys(days).slice(0,3),names=['오늘','내일','모레'];
+  let h=`<div class="section-label" style="margin-top:8px">3일 예보</div><div class="forecast-grid">`;
+  keys.forEach((dk,i)=>{
+    const slots=days[dk],temps=slots.map(s=>parseFloat(s.TMP||s.T1H)).filter(v=>!isNaN(v));
+    const hi=temps.length?Math.round(Math.max(...temps)):'--',lo=temps.length?Math.round(Math.min(...temps)):'--';
+    const noon=slots.find(s=>s.time==='1200')||slots[Math.floor(slots.length/2)]||slots[0];
+    const maxPop=Math.max(...slots.map(s=>parseInt(s.POP)||0));
+    h+=`<div class="fc-card"><div class="day">${names[i]}</div><div class="icon">${getIcon(noon.SKY,noon.PTY)}</div><div class="hi">${hi}°</div><div class="lo">${lo}°</div><div class="rain">💧 ${maxPop}%</div></div>`;
+  });
+  return h+`</div>`;
+}
+function renderAir(items,city){
+  const st=items.find(it=>it.pm10Value!=null&&it.pm10Value!=='')||items[0];
+  if(!st)return`<div class="error">대기질 데이터 없음</div>`;
+  const grade=parseInt(st.pm10Grade||st.pm25Grade||0),c10=getAirColor(st.pm10Grade),c25=getAirColor(st.pm25Grade);
+  return`<div class="section-label" style="margin-top:8px">대기질</div><div class="air-card"><div class="air-header"><div style="font-size:13px;color:#8b949e">${st.stationName||city} 측정소</div><div class="air-grade grade-${GRADE_MAP[grade]||'normal'}">● ${GRADE_TEXT[grade]||'보통'}</div></div><div class="air-items"><div class="air-item"><div class="name">PM10 미세먼지</div><div class="value" style="color:${c10}">${st.pm10Value||'--'}<span class="unit">㎍/㎥</span></div><div class="bar-wrap"><div class="bar-fill" style="width:${getBarWidth(st.pm10Value,150)}%;background:${c10}"></div></div></div><div class="air-item"><div class="name">PM2.5 초미세먼지</div><div class="value" style="color:${c25}">${st.pm25Value||'--'}<span class="unit">㎍/㎥</span></div><div class="bar-wrap"><div class="bar-fill" style="width:${getBarWidth(st.pm25Value,75)}%;background:${c25}"></div></div></div><div class="air-item"><div class="name">오존 O₃</div><div class="value" style="color:#8b949e">${st.o3Value||'--'}<span class="unit">ppm</span></div><div class="bar-wrap"><div class="bar-fill" style="width:${getBarWidth(parseFloat(st.o3Value)*1000,1)}%;background:#58a6ff"></div></div></div><div class="air-item"><div class="name">이산화질소 NO₂</div><div class="value" style="color:#8b949e">${st.no2Value||'--'}<span class="unit">ppm</span></div><div class="bar-wrap"><div class="bar-fill" style="width:${getBarWidth(parseFloat(st.no2Value)*1000,0.2)}%;background:#79c0ff"></div></div></div></div></div>`;
+}
+function setContent(h){document.getElementById('content').innerHTML=h;}
+async function getLocation(){
+  if(!navigator.geolocation){setContent(`<div class="error">위치 서비스 미지원</div>`);return;}
+  setContent(`<div class="status"><div class="spinner"></div>위치 정보를 가져오는 중...</div>`);
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const{latitude:lat,longitude:lon}=pos.coords;
+    setContent(`<div class="status"><div class="spinner"></div>날씨 & 대기질 데이터 불러오는 중...</div>`);
+    try{
+      const{nx,ny}=getNxNy(lat,lon);
+      const geo=await reverseGeocode(lat,lon);
+      const locEl=document.getElementById('loc-display');
+      locEl.style.display='flex';
+      locEl.innerHTML=`📍 <span>${geo.city} ${geo.district}</span>`;
+      const[weatherItems,airItems]=await Promise.all([fetchWeather(nx,ny),fetchAir(getSidoName(geo.sido))]);
+      const parsed=parseForecasts(weatherItems),days=groupByDay(parsed);
+      const todaySlots=Object.values(days)[0]||[];
+      const nowStr=pad(new Date().getHours())+'00';
+      const current=todaySlots.find(s=>s.time>=nowStr)||todaySlots[0]||{};
+      const now=new Date(),ts=`${now.getFullYear()}.${pad(now.getMonth()+1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      setContent(renderCurrent(current)+renderForecast(days)+renderAir(airItems,geo.city)+`<div class="bottom-row"><button class="refresh-btn" onclick="getLocation()">↻ 새로고침</button></div><div class="updated">마지막 업데이트: ${ts}</div>`);
+    }catch(e){
+      setContent(`<div class="error">데이터를 불러오지 못했습니다.<br><br><strong>${e.message}</strong><br><br>API 키 확인 또는 잠시 후 다시 시도해주세요.</div>`);
+    }
+  },err=>{
+    const msg={1:'위치 권한이 거부되었습니다.',2:'위치를 확인할 수 없습니다.',3:'시간이 초과되었습니다.'};
+    setContent(`<div class="error">${msg[err.code]||err.message}</div>`);
+  },{enableHighAccuracy:true,timeout:10000});
+}
+</script>
+</body>
+</html>
